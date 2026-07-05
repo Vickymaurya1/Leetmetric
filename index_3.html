@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>lookup.sh — LeetCode profile lookup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #12141a;
+    --panel: #1a1d25;
+    --panel-2: #20242e;
+    --border: #2c313d;
+    --text: #e7e9ee;
+    --text-dim: #8b91a0;
+    --accent: #ff9f43;
+    --easy: #26c281;
+    --medium: #ffc94a;
+    --hard: #ff5c72;
+    --error: #ff5c72;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    min-height:100vh;
+    background: var(--bg);
+    background-image: radial-gradient(circle at 15% 0%, rgba(255,159,67,0.05), transparent 40%);
+    color: var(--text);
+    font-family:'Inter', sans-serif;
+    display:flex;
+    align-items:flex-start;
+    justify-content:center;
+    padding: 6vh 20px;
+  }
+  .wrap{ width:100%; max-width:620px; }
+
+  .eyebrow{
+    font-family:'JetBrains Mono', monospace;
+    font-size:12px;
+    color: var(--text-dim);
+    letter-spacing:0.08em;
+    margin: 0 0 6px 2px;
+  }
+  h1{
+    font-family:'JetBrains Mono', monospace;
+    font-weight:700;
+    font-size: 22px;
+    margin: 0 0 22px 2px;
+  }
+  h1 span{ color: var(--accent); }
+
+  .terminal{
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow:hidden;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+  }
+  .titlebar{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding: 10px 14px;
+    background: var(--panel-2);
+    border-bottom:1px solid var(--border);
+  }
+  .dot{ width:10px; height:10px; border-radius:50%; }
+  .dot.r{ background:#ff5f57; }
+  .dot.y{ background:#febc2e; }
+  .dot.g{ background:#28c840; }
+  .filename{
+    margin-left: 8px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:12px;
+    color: var(--text-dim);
+  }
+
+  .body{ padding: 20px 20px 22px; }
+
+  .promptline{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:14px;
+  }
+  .promptline .p{ color: var(--accent); white-space:nowrap; }
+  .promptline input{
+    flex:1;
+    background:transparent;
+    border:none;
+    outline:none;
+    color: var(--text);
+    font-family:'JetBrains Mono', monospace;
+    font-size:14px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .promptline input:focus{ border-bottom-color: var(--accent); }
+  .promptline input::placeholder{ color:#4b505c; }
+
+  .runbtn{
+    font-family:'JetBrains Mono', monospace;
+    font-size:12px;
+    color: var(--bg);
+    background: var(--accent);
+    border:none;
+    border-radius:6px;
+    padding: 9px 14px;
+    cursor:pointer;
+  }
+  .runbtn:hover{ filter:brightness(1.08); }
+  .runbtn:active{ transform: scale(0.98); }
+  .runbtn:disabled{ opacity:0.5; cursor:default; }
+
+  .output{ margin-top:18px; }
+  .line{
+    font-family:'JetBrains Mono', monospace;
+    font-size:13px;
+    color: var(--text-dim);
+    margin: 2px 0;
+  }
+  .line.err{ color: var(--error); }
+  .cursorblink::after{
+    content:'▌';
+    color: var(--accent);
+    animation: blink 1s step-start infinite;
+    margin-left:2px;
+  }
+  @keyframes blink{ 50%{ opacity:0; } }
+
+  .rule{ border:none; border-top:1px dashed var(--border); margin: 16px 0; }
+
+  .profile-head{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    margin-bottom: 18px;
+  }
+  .avatar{
+    width:44px; height:44px; border-radius:8px;
+    background: var(--panel-2);
+    border:1px solid var(--border);
+    object-fit:cover;
+  }
+  .who .name{ font-weight:600; font-size:15px; }
+  .who .meta{ font-family:'JetBrains Mono', monospace; font-size:12px; color: var(--text-dim); margin-top:2px; }
+
+  .total{
+    display:flex;
+    align-items:baseline;
+    gap:10px;
+    margin-bottom:18px;
+  }
+  .total .num{ font-family:'JetBrains Mono', monospace; font-size:36px; font-weight:700; }
+  .total .lbl{ font-size:13px; color: var(--text-dim); }
+
+  .bars{ display:flex; flex-direction:column; gap:12px; }
+  .barrow .toprow{ display:flex; justify-content:space-between; font-size:13px; margin-bottom:5px; }
+  .barrow .toprow .diff{ font-weight:500; }
+  .barrow .toprow .count{ font-family:'JetBrains Mono', monospace; color: var(--text-dim); }
+  .track{ height:8px; border-radius:4px; background: var(--panel-2); border:1px solid var(--border); overflow:hidden; }
+  .fill{ height:100%; border-radius:4px; width:0%; transition: width 0.6s ease; }
+  .fill.easy{ background: var(--easy); }
+  .fill.medium{ background: var(--medium); }
+  .fill.hard{ background: var(--hard); }
+  .diff.easy{ color: var(--easy); }
+  .diff.medium{ color: var(--medium); }
+  .diff.hard{ color: var(--hard); }
+
+  .stat-strip{
+    display:flex;
+    gap: 10px;
+    margin-top:18px;
+    flex-wrap:wrap;
+  }
+  .chip{
+    background: var(--panel-2);
+    border:1px solid var(--border);
+    border-radius:6px;
+    padding: 8px 12px;
+    font-size:12px;
+    color: var(--text-dim);
+  }
+  .chip b{ color: var(--text); font-family:'JetBrains Mono', monospace; }
+
+  .footnote{
+    margin-top:14px;
+    font-size:11px;
+    color:#565c6a;
+  }
+
+  @media (max-width:480px){
+    .promptline{ flex-wrap:wrap; }
+    .runbtn{ width:100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="eyebrow">// friend-stats lookup</p>
+  <h1>lookup<span>.sh</span></h1>
+
+  <div class="terminal">
+    <div class="titlebar">
+      <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+      <span class="filename">leetcode-lookup — zsh</span>
+    </div>
+    <div class="body">
+      <div class="promptline">
+        <span class="p">$</span>
+        <input id="username" type="text" placeholder="enter a leetcode username, e.g. viscii_012x" autocomplete="off" />
+        <button class="runbtn" id="runBtn">run</button>
+      </div>
+
+      <div class="output" id="output"></div>
+    </div>
+  </div>
+
+  <p class="footnote">Pulls public profile data from LeetCode via an open community stats API (leetcode-stats.tashif.codes).</p>
+</div>
+
+<script>
+const usernameInput = document.getElementById('username');
+const runBtn = document.getElementById('runBtn');
+const output = document.getElementById('output');
+
+const API_BASE = 'https://leetcode-stats.tashif.codes';
+
+function line(text, cls){
+  const el = document.createElement('p');
+  el.className = 'line' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  return el;
+}
+
+function setLoading(username){
+  output.innerHTML = '';
+  output.appendChild(line('$ fetching profile for ' + username + '...'));
+  const compiling = line('compiling stats');
+  compiling.classList.add('cursorblink');
+  output.appendChild(compiling);
+}
+
+function setError(msg){
+  output.innerHTML = '';
+  output.appendChild(line('bash: ' + msg, 'err'));
+}
+
+function fmt(n){
+  if (typeof n !== 'number' || isNaN(n)) return '—';
+  return n.toLocaleString();
+}
+
+function pct(part, whole){
+  if (!whole) return 0;
+  return Math.max(0, Math.min(100, (part / whole) * 100));
+}
+
+async function safeFetch(url){
+  try{
+    const res = await fetch(url);
+    const data = await res.json().catch(() => null);
+    return data;
+  }catch(e){
+    return null;
+  }
+}
+
+async function runLookup(){
+  const username = usernameInput.value.trim();
+  if (!username){
+    usernameInput.focus();
+    return;
+  }
+
+  runBtn.disabled = true;
+  setLoading(username);
+
+  const stats = await safeFetch(`${API_BASE}/${encodeURIComponent(username)}`);
+
+  runBtn.disabled = false;
+
+  if (!stats || stats.status === 'error' || typeof stats.totalSolved !== 'number'){
+    const msg = (stats && stats.message) ? stats.message : `couldn't reach the stats API — try again in a moment`;
+    setError(msg);
+    return;
+  }
+
+  const easy = stats.easySolved || 0;
+  const medium = stats.mediumSolved || 0;
+  const hard = stats.hardSolved || 0;
+  const total = stats.totalSolved || (easy + medium + hard);
+
+  const totalEasy = stats.totalEasy || null;
+  const totalMedium = stats.totalMedium || null;
+  const totalHard = stats.totalHard || null;
+  const totalAll = stats.totalQuestions || null;
+
+  output.innerHTML = '';
+
+  const head = document.createElement('div');
+  head.className = 'profile-head';
+
+  const ranking = stats.ranking ? fmt(stats.ranking) : null;
+
+  head.innerHTML = `
+    <div class="avatar"></div>
+    <div class="who">
+      <div class="name">${username}</div>
+      <div class="meta">@${username}${ranking ? ' · rank #' + ranking : ''}</div>
+    </div>
+  `;
+  output.appendChild(head);
+
+  const totalDiv = document.createElement('div');
+  totalDiv.className = 'total';
+  totalDiv.innerHTML = `
+    <span class="num">${fmt(total)}</span>
+    <span class="lbl">problems solved${totalAll ? ' out of ' + fmt(totalAll) : ''}</span>
+  `;
+  output.appendChild(totalDiv);
+
+  const bars = document.createElement('div');
+  bars.className = 'bars';
+
+  function buildRow(label, cls, count, ofTotal){
+    const row = document.createElement('div');
+    row.className = 'barrow';
+    row.innerHTML = `
+      <div class="toprow">
+        <span class="diff ${cls}">${label}</span>
+        <span class="count">${fmt(count)}${ofTotal ? ' / ' + fmt(ofTotal) : ''}</span>
+      </div>
+      <div class="track"><div class="fill ${cls}" style="width:${ofTotal ? pct(count, ofTotal) : Math.min(100, count > 0 ? 100 : 0)}%"></div></div>
+    `;
+    return row;
+  }
+
+  bars.appendChild(buildRow('Easy', 'easy', easy, totalEasy));
+  bars.appendChild(buildRow('Medium', 'medium', medium, totalMedium));
+  bars.appendChild(buildRow('Hard', 'hard', hard, totalHard));
+  output.appendChild(bars);
+
+  const strip = document.createElement('div');
+  strip.className = 'stat-strip';
+  const chips = [];
+  if (typeof stats.acceptanceRate === 'number') chips.push(`<div class="chip">acceptance rate <b>${stats.acceptanceRate.toFixed(1)}%</b></div>`);
+  if (typeof stats.contributionPoints === 'number') chips.push(`<div class="chip">contribution <b>${fmt(stats.contributionPoints)}</b></div>`);
+  if (typeof stats.reputation === 'number') chips.push(`<div class="chip">reputation <b>${fmt(stats.reputation)}</b></div>`);
+  strip.innerHTML = chips.join('');
+  if (chips.length) output.appendChild(strip);
+}
+
+runBtn.addEventListener('click', runLookup);
+usernameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') runLookup(); });
+</script>
+</body>
+</html>
